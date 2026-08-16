@@ -1,0 +1,19 @@
+# Environment secrets
+.env
+backend/.env
+*.env
+!.env.example
+
+# Virtual environments
+venv/
+backend/venv/
+env/
+__pycache__/
+*.pyc
+
+# Node (if you have frontend)
+node_modules/
+
+# OS junk
+.DS_Store
+Thumbs.db

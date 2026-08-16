@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Personal AI Voice Assistant</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161a21;
+    --accent: #6c8cff;
+    --accent-glow: rgba(108, 140, 255, 0.35);
+    --text: #e8eaf0;
+    --muted: #8b91a3;
+    --user-bubble: #2a2f3a;
+    --assistant-bubble: #1e2a44;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at top, #171b24, var(--bg) 60%);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 16px 40px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin: 8px 0 2px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+  }
+  #chat {
+    width: 100%;
+    max-width: 620px;
+    background: var(--panel);
+    border-radius: 16px;
+    padding: 16px;
+    height: 50vh;
+    min-height: 300px;
+    overflow-y: auto;
+    border: 1px solid #262b36;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 14px;
+    line-height: 1.4;
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+  }
+  .user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border-bottom-right-radius: 4px;
+  }
+  .assistant {
+    align-self: flex-start;
+    background: var(--assistant-bubble);
+    border-bottom-left-radius: 4px;
+  }
+  .tool-tag {
+    font-size: 0.7rem;
+    color: var(--accent);
+    margin-bottom: 4px;
+    opacity: 0.85;
+  }
+  #controls {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  #mic-btn {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: white;
+    font-size: 1.8rem;
+    cursor: pointer;
+    box-shadow: 0 0 0 0 var(--accent-glow);
+    transition: transform 0.15s ease;
+  }
+  #mic-btn:active { transform: scale(0.95); }
+  #mic-btn.listening {
+    animation: pulse 1.2s infinite;
+    background: #ff5c6c;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 92, 108, 0.5); }
+    70% { box-shadow: 0 0 0 22px rgba(255, 92, 108, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 92, 108, 0); }
+  }
+  #status {
+    color: var(--muted);
+    font-size: 0.85rem;
+    min-height: 20px;
+  }
+  #text-input-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 620px;
+    margin-top: 14px;
+  }
+  #text-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid #262b36;
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  #send-btn, #reset-btn {
+    background: #262b36;
+    color: var(--text);
+    border: none;
+    border-radius: 10px;
+    padding: 10px 16px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  #send-btn:hover, #reset-btn:hover { background: #313746; }
+  #top-row {
+    width: 100%;
+    max-width: 620px;
+    display: flex;
+    justify-content: flex-end;
+  }
+</style>
+</head>
+<body>
+
+<h1>🎙️ Personal AI Voice Assistant</h1>
+<div class="subtitle">Tap the mic, ask something, or try: "what's the weather in Coimbatore" / "add buy milk to my todo list"</div>
+
+<div id="top-row">
+  <button id="reset-btn">Reset chat</button>
+</div>
+
+<div id="chat"></div>
+
+<div id="controls">
+  <button id="mic-btn">🎤</button>
+  <div id="status">Tap the mic and speak</div>
+</div>
+
+<div id="text-input-row">
+  <input id="text-input" type="text" placeholder="...or type your message here" />
+  <button id="send-btn">Send</button>
+</div>
+
+<script>
+const BACKEND_URL = "http://localhost:8000";
+
+const chatEl = document.getElementById("chat");
+const micBtn = document.getElementById("mic-btn");
+const statusEl = document.getElementById("status");
+const textInput = document.getElementById("text-input");
+const sendBtn = document.getElementById("send-btn");
+const resetBtn = document.getElementById("reset-btn");
+
+function addMessage(role, text, toolsUsed = []) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "msg " + role;
+
+  if (toolsUsed.length > 0) {
+    const tag = document.createElement("div");
+    tag.className = "tool-tag";
+    tag.textContent = "🔧 used: " + toolsUsed.join(", ");
+    wrapper.appendChild(tag);
+  }
+
+  const body = document.createElement("div");
+  body.textContent = text;
+  wrapper.appendChild(body);
+
+  chatEl.appendChild(wrapper);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel(); // stop anything currently speaking
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 1.0;
+  utterance.pitch = 1.0;
+  window.speechSynthesis.speak(utterance);
+}
+
+async function sendToBackend(message) {
+  statusEl.textContent = "Thinking...";
+  try {
+    const res = await fetch(BACKEND_URL + "/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    const data = await res.json();
+    addMessage("assistant", data.reply, data.tools_used || []);
+    speak(data.reply);
+    statusEl.textContent = "Tap the mic and speak";
+  } catch (err) {
+    statusEl.textContent = "Error reaching backend. Is it running?";
+    console.error(err);
+  }
+}
+
+function handleUserMessage(text) {
+  if (!text.trim()) return;
+  addMessage("user", text);
+  sendToBackend(text);
+}
+
+// ---- Text input path ----
+sendBtn.addEventListener("click", () => {
+  handleUserMessage(textInput.value);
+  textInput.value = "";
+});
+textInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    handleUserMessage(textInput.value);
+    textInput.value = "";
+  }
+});
+
+// ---- Reset ----
+resetBtn.addEventListener("click", async () => {
+  await fetch(BACKEND_URL + "/reset", { method: "POST" });
+  chatEl.innerHTML = "";
+  statusEl.textContent = "Chat cleared. Tap the mic and speak";
+});
+
+// ---- Voice input path (Web Speech API) ----
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let listening = false;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.lang = "en-US";
+
+  recognition.onstart = () => {
+    listening = true;
+    micBtn.classList.add("listening");
+    statusEl.textContent = "Listening...";
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    handleUserMessage(transcript);
+  };
+
+  recognition.onerror = (event) => {
+    statusEl.textContent = "Mic error: " + event.error;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    micBtn.classList.remove("listening");
+    if (statusEl.textContent === "Listening...") {
+      statusEl.textContent = "Tap the mic and speak";
+    }
+  };
+
+  micBtn.addEventListener("click", () => {
+    if (listening) {
+      recognition.stop();
+    } else {
+      window.speechSynthesis.cancel(); // stop assistant talking if user wants to interrupt
+      recognition.start();
+    }
+  });
+} else {
+  micBtn.disabled = true;
+  statusEl.textContent = "Voice input not supported in this browser — use Chrome, or type below.";
+}
+</script>
+
+</body>
+</html>
